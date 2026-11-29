@@ -14,6 +14,9 @@ end
 
 local cpus = meInterface.getCpus()
 
-for cpu in cpus do
-    print(tostring(cpu))
+for i, cpu in ipairs(cpus) do
+    print(string.format(
+        "CPU #%d, storage: %d, coprocessors: %d",
+        i, cpu.storage, cpu.coprocessors
+    ))
 end
