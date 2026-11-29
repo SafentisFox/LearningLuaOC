@@ -1,5 +1,14 @@
-local component = require("component")
+local internet = require("internet")
+local io = require("io")
 
-for address, type in component.list() do
-  print(address, type)
-end
+pcall(internet.request, "https://raw.githubusercontent.com/SafentisFox/LearningLuaOC/refs/heads/main/Testing.lua",
+function(code, data)
+    if code == 200 then
+        local file = io.open("Testing.lua", "w")
+        file:write(data)
+        file:close()
+        print("Testing.lua has been updated successfully.")
+    else
+        print("Failed to update Testing.lua. HTTP response code:", code)
+    end
+end)
