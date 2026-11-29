@@ -1,14 +1,47 @@
-local internet = require("internet")
-local io = require("io")
+-- GTNH Open Computers Script
 
-pcall(internet.request, "https://raw.githubusercontent.com/SafentisFox/LearningLuaOC/refs/heads/main/Testing.lua",
-function(code, data)
-    if code == 200 then
-        local file = io.open("Testing.lua", "w")
-        file:write(data)
-        file:close()
-        print("Testing.lua has been updated successfully.")
+local params = { ... }
+
+local internet = require("internet")
+local os = require("os")
+
+local baseURL
+if params[2] then
+    baseURL = tostring(params[2])
+else
+    baseURL = "https://raw.githubusercontent.com/SafentisFox/LearningLuaOC/refs/heads/main/"
+end
+
+local fileUrl
+if params[1] then
+    fileUrl = tostring(params[1])
+else 
+    fileUrl = "Testing.lua"
+end
+
+local URL = baseURL .. fileUrl .. "?t=" .. tostring(os.time())
+
+local ok, response = pcall(internet.request, URL)
+if ok and response then
+    local chunks = {}
+    local readOk, err = pcall(function()
+       for chunk in chunks do
+            table.insert(chunks, chunk)
+       end 
+    end)
+
+    if readOk and #chunks>0 then
+        local file = io.open(fileUrl, "w")
+        if file then
+            file:write(table.concat(chunks))
+            file:close()
+            print("File: " .. fileUrl .. "written successfully!")
+        else 
+            print("Error, failed to write file " .. fileUrl)
+        end
     else
-        print("Failed to update Testing.lua. HTTP response code:", code)
+        print("Download failed: " .. tostring(err))
     end
-end)
+else
+    print("Request Error: " .. tostring(response))
+end
