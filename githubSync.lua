@@ -1,4 +1,4 @@
--- GTNH Open Computers Script
+-- Lua Script made for use in GTNH Open Computers for syncing a local file with a remote github
 
 local params = { ... }
 
