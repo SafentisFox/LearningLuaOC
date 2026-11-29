@@ -12,14 +12,8 @@ if not meInterface then
     os.exit(1)
 end
 
-local items = meInterface.getItemsInNetwork()
+local cpus = meInterface.getCpus()
 
-local counter = 0
-
-for item in items do
-    print(tostring(item))
-    counter = counter + 1
-    if counter == 10 then
-        os.exit(0)
-    end
+for cpu in cpus do
+    print(tostring(cpu))
 end
