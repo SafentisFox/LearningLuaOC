@@ -16,7 +16,9 @@ local fileUrl
 if params[1] then
     fileUrl = tostring(params[1])
 else 
-    fileUrl = "Testing.lua"
+    --fileUrl = "Testing.lua"
+    print("You need to include a file name as the first parameter! Usage: 'githubSync [fileName] [optional - raw github repo link raw.githubusercontent.../heads/main/]'")
+    os.exit(1)
 end
 
 local URL = baseURL .. fileUrl .. "?t=" .. tostring(os.time())
@@ -25,7 +27,7 @@ local ok, response = pcall(internet.request, URL)
 if ok and response then
     local chunks = {}
     local readOk, err = pcall(function()
-       for chunk in chunks do
+       for chunk in response do
             table.insert(chunks, chunk)
        end 
     end)
@@ -35,7 +37,7 @@ if ok and response then
         if file then
             file:write(table.concat(chunks))
             file:close()
-            print("File: " .. fileUrl .. "written successfully!")
+            print("File: " .. fileUrl .. " written successfully!")
         else 
             print("Error, failed to write file " .. fileUrl)
         end
