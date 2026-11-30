@@ -85,17 +85,23 @@ function graphiclib.node(params)
         fcolor = params.fcolor,
         margin = params.margin,
         grow = params.grow,
-        children = {table.unpack(params),
-        
         x = 1,
         y = 1,
         width = resX,
-        height = resY
-    }
+        height = resY,
+        children = { table.unpack(params) }
     }
 end
 
 --local structureTree = {}
+
+local function applyMargin(node)
+    local margin = node.margin
+    node.x = node.x + margin
+    node.y = node.y + margin
+    node.width = node.width - 2 * margin
+    node.height = node.height - 2 * margin
+end
 
 local function buildNode(root)
     local children = root.children
@@ -119,19 +125,15 @@ local function buildNode(root)
 
         if root.type == "column" then
             child.height = child.height/weight
-            child.y = i + accumulatedHeight
+            child.y = child.y + accumulatedHeight
             accumulatedHeight = accumulatedHeight + child.height
         else
             child.width = child.width / weight
-            child.x = i + accumulatedWidth
+            child.x = child.x + accumulatedWidth
             accumulatedWidth = accumulatedWidth + child.width
         end
         
-        local margin = child.margin
-        child.x = child.x + margin
-        child.y = child.y + margin
-        child.width = child.width - margin
-        child.height = child.height - margin
+        applyMargin(child)
 
         graphiclib.newArea(child.x, child.y, child.width, child.height, child.bcolor, child.fcolor)
         buildNode(child)
@@ -139,7 +141,9 @@ local function buildNode(root)
 end
 
 function graphiclib.nodeTreeBuilder(rootNode)
-    graphiclib.newArea(1,1,resX,resY,rootNode.bcolor, rootNode.fcolor)
+
+    applyMargin(rootNode)
+    graphiclib.newArea(rootNode.x,rootNode.y,rootNode.width,rootNode.height,rootNode.bcolor, rootNode.fcolor)
     buildNode(rootNode)
 end
 

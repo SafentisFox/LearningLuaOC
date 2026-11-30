@@ -31,7 +31,24 @@ local rootNode = glib.node {
             fcolor = colors.white_text,
             margin = 1,
             grow = 1,
+            
+            glib.node {
+                type = "row",
+                bcolor = colors.light_background,
+                fcolor = colors.white_text,
+                margin = 1,
+                grow = 1,
+            },
+            glib.node {
+                type = "row",
+                bcolor = colors.light_background,
+                fcolor = colors.white_text,
+                margin = 1,
+                grow = 1,
+            },
         }
 }
+
+glib.nodeTreeBuilder(rootNode)
 
 local response = glib.mainloop()
