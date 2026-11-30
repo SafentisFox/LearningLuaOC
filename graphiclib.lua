@@ -78,6 +78,8 @@ function graphiclib.mainloop()
         table.insert(indexedAreas, 0)
     end
 
+    print(serialization.serialize(areas))
+
     for areaName, area in pairs(areas) do
         if indexedAreas[area["zindex"]] == 0 then
             indexedAreas[area["zindex"]] = area

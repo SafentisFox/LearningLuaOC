@@ -4,6 +4,7 @@ local params = { ... }
 
 local component = require("component")
 local os =  require("os")
+local serialization require("serialization")
 
 local meInterface = component.me_interface
 
@@ -12,11 +13,20 @@ if not meInterface then
     os.exit(1)
 end
 
-local cpus = meInterface.getCpus()
 
-for i, cpu in ipairs(cpus) do
-    print(string.format(
-        "CPU #%d, storage: %d, coprocessors: %d",
-        i, cpu.storage, cpu.coprocessors
-    ))
+local event = require("event")
+local gpu = component.gpu
+
+local oldX, oldY = gpu.getResolution()
+
+gpu.setResolution(5, 3)
+
+while true do
+    gpu.fill(1,1,5,2," ")
+    local id, _, x, y = event.pull(0.5)
+    if id == "interrupt" then
+        gpu.setResolution(oldX, oldY)
+        break
+    end
 end
+

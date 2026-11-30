@@ -1,4 +1,5 @@
 local glib = dofile("graphiclib.lua")
+local serialization = require("serialization")
 
 glib.newBase(150,50, 0x14153a, 0xffffff)
 
@@ -8,4 +9,4 @@ glib.newTextCentered("text", 70, 20, 0x5938d0, 0xffffff, "Hello World! But now C
 
 local response = glib.mainloop()
 
-print(response)
+print(serialization.serialize(response))
