@@ -19,12 +19,12 @@ local areas = {}
 function graphiclib.newBase(x,y,backgroundColor, foregroundColor)
     resX = x
     resY = y
-    areas["base"] = {x=1, y=1, width = x, height = y, background = backgroundColor, foreground = foregroundColor, zindex = 1}
+    table.insert(areas, {x=1, y=1, width = x, height = y, background = backgroundColor, foreground = foregroundColor, zindex = 1})
 end
 
 function graphiclib.newArea(name,x,y,width,height,backgroundColor, foregroundColor)
     zindexCounter = zindexCounter + 1
-    areas[name or "area" .. zindexCounter] = {
+    table.insert(areas, {
         x=x or 1,
         y=y or 1,
         width = width or resX,
@@ -32,12 +32,12 @@ function graphiclib.newArea(name,x,y,width,height,backgroundColor, foregroundCol
         background = backgroundColor or colors.black,
         foreground = foregroundColor or colors.white,
         zindex = zindexCounter
-    }
+    })
 end
 
 function graphiclib.newText(name, x, y, backgroundColor, foregroundColor, text)
     zindexCounter = zindexCounter + 1
-    areas[name or "area" .. zindexCounter] = {
+    table.insert(areas, {
         x = x or 1,
         y = y or 1,
         width = string.len(text),
@@ -46,14 +46,14 @@ function graphiclib.newText(name, x, y, backgroundColor, foregroundColor, text)
         foreground = foregroundColor or colors.white,
         text = text,
         zindex = zindexCounter
-    }
+    })
 end
 
 function graphiclib.newTextCentered(name, x, y, backgroundColor, foregroundColor, text)
     zindexCounter = zindexCounter + 1
     local length = string.len(text)
     x = x - length/2
-    areas[name or "area" .. zindexCounter] = {
+    table.insert(areas, {
         x = x or 1,
         y = y or 1,
         width = length,
@@ -62,7 +62,7 @@ function graphiclib.newTextCentered(name, x, y, backgroundColor, foregroundColor
         foreground = foregroundColor or colors.white,
         text = text,
         zindex = zindexCounter
-    }
+    })
 end
 
 function graphiclib.mainloop()
@@ -71,22 +71,12 @@ function graphiclib.mainloop()
     gpu.bitblt(originalScreen, 1,1,origX, origY, 0, 1,1)
     gpu.setResolution(resX, resY)
 
-    local indexedAreas = {}
-
     -- prefill the table
     for i = 0, #areas do
         table.insert(indexedAreas, 0)
     end
 
     print(serialization.serialize(areas))
-
-    for areaName, area in pairs(areas) do
-        if indexedAreas[area["zindex"]] == 0 then
-            indexedAreas[area["zindex"]] = area
-        else
-            return {false, "Error! Duplicate Z-Index Values"}
-        end
-    end
 
     local newBuffer, error = gpu.allocateBuffer(resX, resY)
     if not newBuffer then
@@ -95,7 +85,7 @@ function graphiclib.mainloop()
 
     while true do
         gpu.setActiveBuffer(newBuffer)
-        for i, area in ipairs(indexedAreas) do
+        for i, area in ipairs(areas) do
             gpu.setBackground(area["background"])
             gpu.setForeground(area["foreground"])
             gpu.fill(area["x"], area["y"], area["width"], area["height"], " ")
