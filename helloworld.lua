@@ -1,12 +1,37 @@
 local glib = dofile("graphiclib.lua")
 local serialization = require("serialization")
 
-glib.newBase(150,50, 0x14153a, 0xffffff)
+local colors = {
+    main_background = 0x14153a,
+    white_text = 0xffffff,
+    secondary_background = 0x7D51E8,
+    light_background = 0x8AB4C9,
+    highlight = 0xA72227
+}
 
-glib.newArea("box",2,2,148,20,0x4428a9, 0xffffff)
-glib.newText("text", 70, 15, 0x5938d0, 0xffffff, "Hello World!")
-glib.newTextCentered("text2", 70, 20, 0x5938d0, 0xffffff, "Hello World! But now Centered! Hopefully...")
+
+glib.newBase(150,50, colors.main_background, colors.white_text)
+
+local rootNode = glib.node {
+    type = "column",
+    bcolor = colors.main_background,
+    fcolor = colors.white_text,
+    margin = 1,
+    grow = 1,
+        glib.node {
+            type = "row",
+            bcolor = colors.secondary_background,
+            fcolor = colors.white_text,
+            margin = 1,
+            grow = 1,
+        },
+        glib.node {
+            type = "column",
+            bcolor = colors.main_background,
+            fcolor = colors.white_text,
+            margin = 1,
+            grow = 1,
+        }
+}
 
 local response = glib.mainloop()
-
-print(serialization.serialize(response))

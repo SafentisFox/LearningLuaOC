@@ -22,9 +22,9 @@ function graphiclib.newBase(x,y,backgroundColor, foregroundColor)
     table.insert(areas, {x=1, y=1, width = x, height = y, background = backgroundColor, foreground = foregroundColor, zindex = 1})
 end
 
-function graphiclib.newArea(name,x,y,width,height,backgroundColor, foregroundColor)
+function graphiclib.newArea(x,y,width,height,backgroundColor, foregroundColor)
     zindexCounter = zindexCounter + 1
-    table.insert(areas, {
+    return table.insert(areas, {
         x=x or 1,
         y=y or 1,
         width = width or resX,
@@ -35,9 +35,9 @@ function graphiclib.newArea(name,x,y,width,height,backgroundColor, foregroundCol
     })
 end
 
-function graphiclib.newText(name, x, y, backgroundColor, foregroundColor, text)
+function graphiclib.newText(x, y, backgroundColor, foregroundColor, text)
     zindexCounter = zindexCounter + 1
-    table.insert(areas, {
+    return table.insert(areas, {
         x = x or 1,
         y = y or 1,
         width = string.len(text),
@@ -49,11 +49,11 @@ function graphiclib.newText(name, x, y, backgroundColor, foregroundColor, text)
     })
 end
 
-function graphiclib.newTextCentered(name, x, y, backgroundColor, foregroundColor, text)
+function graphiclib.newTextCentered(x, y, backgroundColor, foregroundColor, text)
     zindexCounter = zindexCounter + 1
     local length = string.len(text)
     x = x - length/2
-    table.insert(areas, {
+    return table.insert(areas, {
         x = x or 1,
         y = y or 1,
         width = length,
@@ -65,6 +65,87 @@ function graphiclib.newTextCentered(name, x, y, backgroundColor, foregroundColor
     })
 end
 
+---------------------------------------------------
+
+---------------------------------------------------
+---@class NodeParams
+---@field type string Either "column" or "row"
+---@field bcolor colors Background color
+---@field fcolor colors Foreground color
+---@field margin integer Margin around the box
+---@field grow integer Relative Growth Value
+---@field [integer] NodeParams Child nodes
+
+---@param params NodeParams
+---@return NodeParams
+function graphiclib.node(params)
+    return {
+        type = params.type,
+        bcolor = params.bcolor,
+        fcolor = params.fcolor,
+        margin = params.margin,
+        grow = params.grow,
+        children = {table.unpack(params),
+        
+        x = 1,
+        y = 1,
+        width = resX,
+        height = resY
+    }
+    }
+end
+
+--local structureTree = {}
+
+local function buildNode(root)
+    local children = root.children
+    
+    if  #children == 0 then 
+        return
+    end
+
+    local totalGrowth = 0
+    for i, child in ipairs(children) do
+        totalGrowth = totalGrowth + child.grow
+        child.x = root.x
+        child.y = root.y
+        child.width = root.width
+        child.height = root.height
+    end
+    local accumulatedHeight = 0
+    local accumulatedWidth = 0
+    for i, child in ipairs(children) do
+        local weight = totalGrowth / child.grow
+
+        if root.type == "column" then
+            child.height = child.height/weight
+            child.y = i + accumulatedHeight
+            accumulatedHeight = accumulatedHeight + child.height
+        else
+            child.width = child.width / weight
+            child.x = i + accumulatedWidth
+            accumulatedWidth = accumulatedWidth + child.width
+        end
+        
+        local margin = child.margin
+        child.x = child.x + margin
+        child.y = child.y + margin
+        child.width = child.width - margin
+        child.height = child.height - margin
+
+        graphiclib.newArea(child.x, child.y, child.width, child.height, child.bcolor, child.fcolor)
+        buildNode(child)
+    end
+end
+
+function graphiclib.nodeTreeBuilder(rootNode)
+    graphiclib.newArea(1,1,resX,resY,rootNode.bcolor, rootNode.fcolor)
+    buildNode(rootNode)
+end
+
+---------------------------------------------------
+
+---------------------------------------------------
 function graphiclib.mainloop()
 
     local originalScreen = gpu.allocateBuffer(origX, origY)
@@ -80,14 +161,17 @@ function graphiclib.mainloop()
 
     while true do
         gpu.setActiveBuffer(newBuffer)
-        for i, area in ipairs(areas) do
-            gpu.setBackground(area["background"])
-            gpu.setForeground(area["foreground"])
-            gpu.fill(area["x"], area["y"], area["width"], area["height"], " ")
-            if area["text"] then
-                gpu.set(area["x"], area["y"], area["text"])
-            end
-        end
+        -- for i, area in ipairs(areas) do
+        --     gpu.setBackground(area["background"])
+        --     gpu.setForeground(area["foreground"])
+        --     gpu.fill(area["x"], area["y"], area["width"], area["height"], " ")
+        --     if area["text"] then
+        --         gpu.set(area["x"], area["y"], area["text"])
+        --     end
+        -- end
+
+
+
         gpu.bitblt(0, 1, 1, resX, resY, newBuffer, 1, 1)
         gpu.setActiveBuffer(0)
         local id, _, x, y = event.pull(0.5)
