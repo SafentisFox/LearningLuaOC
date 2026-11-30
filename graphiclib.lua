@@ -5,6 +5,7 @@ local graphiclib = {}
 local component = require("component")
 local event = require("event")
 local colors = require("colors")
+local serialization = require("serialization")
 
 local gpu = component.gpu
 
@@ -28,13 +29,14 @@ function graphiclib.mainloop()
     local originalScreen = gpu.allocateBuffer(origX, origY)
     gpu.bitblt(originalScreen, 1,1,origX, origY, 0, 1, 1) -- Copy current screen to a buffer
 
+    gpu.setResolution(resX, resY)
 
     print("Indexing Areas...")
     local indexedAreas = {}
 
     -- prefill the table
-    for i = 1, #areas do
-        indexedAreas.insert(0)
+    for i = 0, #areas do
+        table.insert(indexedAreas, 0)
     end
 
     for areaName, area in pairs(areas) do
@@ -51,10 +53,13 @@ function graphiclib.mainloop()
         local newBuffer = gpu.allocateBuffer(resX, resY)
         gpu.setActiveBuffer(newBuffer)
         for index, area in ipairs(indexedAreas) do
+            print("Drawing: " .. serialization.serialize(area))
             gpu.setBackground(area["background"])
             gpu.setForeground(area["foreground"])
             gpu.fill(area["x"], area["y"], area["width"], area["height"], " ")
         end
+        gpu.bitblt()
+        gpu.freeBuffer()
         local id, _, x, y = event.pull(0.5)
         if id == "interrupted" then
             gpu.setResolution(origX, origY)
