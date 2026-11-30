@@ -161,15 +161,15 @@ function graphiclib.mainloop()
 
     while true do
         gpu.setActiveBuffer(newBuffer)
-        -- for i, area in ipairs(areas) do
-        --     gpu.setBackground(area["background"])
-        --     gpu.setForeground(area["foreground"])
-        --     gpu.fill(area["x"], area["y"], area["width"], area["height"], " ")
-        --     if area["text"] then
-        --         gpu.set(area["x"], area["y"], area["text"])
-        --     end
-        -- end
-
+        for i, area in ipairs(areas) do
+            gpu.setBackground(area["background"])
+            gpu.setForeground(area["foreground"])
+            gpu.fill(area["x"], area["y"], area["width"], area["height"], " ")
+            if area["text"] then
+                gpu.set(area["x"], area["y"], area["text"])
+            end
+        end
+        gpu.set(1,1,serialization.serialize(areas))
 
 
         gpu.bitblt(0, 1, 1, resX, resY, newBuffer, 1, 1)
