@@ -71,11 +71,6 @@ function graphiclib.mainloop()
     gpu.bitblt(originalScreen, 1,1,origX, origY, 0, 1,1)
     gpu.setResolution(resX, resY)
 
-    -- prefill the table
-    for i = 0, #areas do
-        table.insert(indexedAreas, 0)
-    end
-
     print(serialization.serialize(areas))
 
     local newBuffer, error = gpu.allocateBuffer(resX, resY)
@@ -89,6 +84,9 @@ function graphiclib.mainloop()
             gpu.setBackground(area["background"])
             gpu.setForeground(area["foreground"])
             gpu.fill(area["x"], area["y"], area["width"], area["height"], " ")
+            if area["text"] then
+                gpu.set(area["x"], area["y"], area["text"])
+            end
         end
         gpu.bitblt(0, 1, 1, resX, resY, newBuffer, 1, 1)
         gpu.setActiveBuffer(0)
