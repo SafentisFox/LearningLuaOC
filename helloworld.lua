@@ -5,6 +5,7 @@ local colors = {
     main_background = 0x14153a,
     white_text = 0xffffff,
     secondary_background = 0x7D51E8,
+    third_background = 0x68202,
     light_background = 0x8AB4C9,
     highlight = 0xA72227
 }
@@ -24,10 +25,32 @@ local rootNode = glib.node {
             fcolor = colors.white_text,
             margin = 1,
             grow = 1,
+
+            glib.node {
+                type = "row",
+                bcolor = colors.highlight,
+                fcolor = colors.white_text,
+                margin = 1,
+                grow = 1,
+            },
+            glib.node {
+                type = "row",
+                bcolor = colors.highlight,
+                fcolor = colors.white_text,
+                margin = 1,
+                grow = 1,
+            },
+            glib.node {
+                type = "row",
+                bcolor = colors.highlight,
+                fcolor = colors.white_text,
+                margin = 1,
+                grow = 1,
+            },
         },
         glib.node {
             type = "column",
-            bcolor = colors.main_background,
+            bcolor = colors.third_background,
             fcolor = colors.white_text,
             margin = 1,
             grow = 1,

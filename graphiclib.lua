@@ -173,8 +173,6 @@ function graphiclib.mainloop()
                 gpu.set(area["x"], area["y"], area["text"])
             end
         end
-        gpu.set(1,1,serialization.serialize(areas))
-
 
         gpu.bitblt(0, 1, 1, resX, resY, newBuffer, 1, 1)
         gpu.setActiveBuffer(0)
