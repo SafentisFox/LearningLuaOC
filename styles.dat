@@ -1,0 +1,76 @@
+{
+    default = {
+        resolution_x = 150,
+        resolution_y = 50,
+        type = "box",
+        width = 1,
+        height = 1,
+        max_height = 1,
+        max_width = 1,
+        margin = 0,
+        padding = 0,
+        border = false,
+        display = "basic",
+        flex_type = "row",
+        grow = 1,
+        align_text = "center",
+        align_items = "center"
+
+    },
+    body = {
+        background = "#181619",
+        foreground = "#ffffff",
+        display = "flex",
+        flex_type = "column"
+    },
+    header = {
+        type = "textbox",
+        background = "#31015d",
+        border = true,
+        max_height = 0.1,
+        margin = 1,
+        padding = 0
+    },
+    container = {
+        type = "box",
+        background = "#dee4f8",
+        border = true,
+        margin = 1,
+        display = "flex",
+        flex_type = "row"
+    },
+    stock_container = {
+        type = "box",
+        display = "flex",
+        flex_type = "column",
+        padding_top = 1,
+        padding_left = 1,
+        padding_right = 5,
+    },
+    stock_item = {
+        type = "box",
+        background = "#9ca1b1",
+        foreground = "#151516",
+        border = true,
+        margin_bottom = 1,
+        display = "flex",
+        flex_type = "row",
+        max_height = 0.09
+    },
+    stock_text = {
+        type = "textbox",
+        clip_text = true
+    },
+    stock_progress_bar = {
+        type = "progressbar",
+        background = "#3d3f4f",
+        foreground = "#3ee435",
+    },
+    buttons_container = {
+        type = "box",
+        background = "#f1f7f3",
+        foreground = "#000109",
+        border = true,
+        margin = 1,
+    }
+}
