@@ -19,7 +19,7 @@
     },
     body = {
         background = "#181619",
-        foreground = "#ffffff",
+        foreground = "#cb22ff",
         display = "flex",
         flex_type = "column"
     },
@@ -29,11 +29,12 @@
         border = true,
         max_height = 0.1,
         margin = 1,
-        padding = 0
+        padding = 0,
     },
     container = {
         type = "box",
-        background = "#dee4f8",
+        background = "#39646c",
+        foreground = "#58daf4",
         border = true,
         margin = 1,
         display = "flex",
@@ -43,34 +44,44 @@
         type = "box",
         display = "flex",
         flex_type = "column",
+        grow = 4,
         padding_top = 1,
         padding_left = 1,
         padding_right = 5,
     },
     stock_item = {
         type = "box",
-        background = "#9ca1b1",
-        foreground = "#151516",
+        background = "#020b2c",
+        foreground = "#63d463",
         border = true,
         margin_bottom = 1,
         display = "flex",
         flex_type = "row",
+        grow = 1,
         max_height = 0.09
     },
-    stock_text = {
+    stock_item_text = {
         type = "textbox",
-        clip_text = true
+        clip_text = true,
+        grow = 3,
+        max_width = 0.3,
     },
     stock_progress_bar = {
         type = "progressbar",
         background = "#3d3f4f",
-        foreground = "#3ee435",
+        foreground = "#7b35e4",
+        grow = 3,
+    },
+    stock_item_count = {
+        type = "textbox",
+        margin_left = 2,
     },
     buttons_container = {
         type = "box",
-        background = "#f1f7f3",
-        foreground = "#000109",
+        background = "#4b9564",
+        foreground = "#004856",
         border = true,
         margin = 1,
+        grow = 2,
     }
 }

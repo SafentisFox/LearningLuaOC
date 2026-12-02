@@ -97,14 +97,18 @@ local cachedTree = {}
 local function cacheChildren(root)
     if not root.children then return end
     for i, child in ipairs(root.children) do
-        cachedTree[child.id] = child
+        if child.id then
+            cachedTree[child.id] = child
+        end
         cacheChildren(child)
     end
 end
 
 function fsgl.cacheTree(root)
     cachedTree = {}
-    cachedTree[root.id] = root
+    if root.id then
+        cachedTree[root.id] = root
+    end
     cacheChildren(root)
     hasCache = true
 end

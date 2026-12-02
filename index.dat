@@ -4,44 +4,54 @@
         {class = "container", id = "main_container", children = {
             {class = "stock_container", id = "stock_container1", children = {
                 {class = "stock_item", id = "stock_item1", children = {
-                    {class = "stock_text", id = "stock_text1", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar1", progress = 1}
+                    {class = "stock_item_text", id = "stock_item_text1", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar1", progress = 1},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "100k/100k"}
                 }},
                 {class = "stock_item", id = "stock_item2", children = {
-                    {class = "stock_text", id = "stock_text2", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar2", progress = 0.9}
+                    {class = "stock_item_text", id = "stock_item_text2", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar2", progress = 0.9},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "100k/100k"}
                 }},
                 {class = "stock_item", id = "stock_item3", children = {
-                    {class = "stock_text", id = "stock_text3", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar3", progress = 0.7}
+                    {class = "stock_item_text", id = "stock_item_text3", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar3", progress = 0.7},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "100k/100k"}
                 }},
                 {class = "stock_item", id = "stock_item4", children = {
-                    {class = "stock_text", id = "stock_text4", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar4", progress = 0.1}
+                    {class = "stock_item_text", id = "stock_item_text4", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar4", progress = 0.1},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "100/100k"}
                 }},
                 {class = "stock_item", id = "stock_item5", children = {
-                    {class = "stock_text", id = "stock_text5", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar5", progress = 0.7}
+                    {class = "stock_item_text", id = "stock_item_text5", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar5", progress = 0.7},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "1k/100k"}
                 }},
                 {class = "stock_item", id = "stock_item6", children = {
-                    {class = "stock_text", id = "stock_text6", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar6", progress = 0.3}
+                    {class = "stock_item_text", id = "stock_item_text6", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar6", progress = 0.3},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "10k/100k"}
                 }},
                 {class = "stock_item", id = "stock_item7", children = {
-                    {class = "stock_text", id = "stock_text7", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar7", progress = 0.7}
+                    {class = "stock_item_text", id = "stock_item_text7", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar7", progress = 0.7},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "100k/100k"}
                 }},
                 {class = "stock_item", id = "stock_item8", children = {
-                    {class = "stock_text", id = "stock_text8", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar8", progress = 0.5}
+                    {class = "stock_item_text", id = "stock_item_text8", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar8", progress = 0.5},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "100k/100k"}
                 }},
                 {class = "stock_item", id = "stock_item9", children = {
-                    {class = "stock_text", id = "stock_text9", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar9", progress = 0.7}
+                    {class = "stock_item_text", id = "stock_item_text9", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar9", progress = 0.7},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "10450k/100k"}
                 }},
                 {class = "stock_item", id = "stock_item10", children = {
-                    {class = "stock_text", id = "stock_text10", text = "No Stocked Item"},
-                    {class = "stock_progress_bar", id = "stock_progress_bar10", progress = 0.5}
+                    {class = "stock_item_text", id = "stock_item_text10", text = "No Stocked Item"},
+                    {class = "stock_progress_bar", id = "stock_progress_bar10", progress = 0.5},
+                    {class = "stock_item_count", id = "stock_item_text_count1", text = "10032/100k"}
                 }},
             }},
             {class = "buttons_container", id = "buttons_container", children = {
