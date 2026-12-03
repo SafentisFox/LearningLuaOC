@@ -103,5 +103,10 @@
         border = true,
         margin = 1,
         max_height = 0.1,
+    },
+    page_count = {
+        type = "textbox",
+        margin = 1,
+        border = true,
     }
 }

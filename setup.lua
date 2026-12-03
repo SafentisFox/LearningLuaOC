@@ -1,3 +1,5 @@
+-- wget -fq https://raw.githubusercontent.com/SafentisFox/LearningLuaOC/refs/heads/main/setup.lua && setup
+
 local shell = require("shell")
 
 local links = {

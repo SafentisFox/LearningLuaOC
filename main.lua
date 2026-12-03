@@ -7,6 +7,9 @@ local tty = require("tty")
 
 local gpu = component.gpu
 local reservedCPUs = 0
+local page = 1
+local needCheckFile = true
+local stocked = {}
 local me
 if component.me_interface then
     me = component.me_interface
@@ -45,6 +48,7 @@ local selectedStockItem = nil
 local trackedItems = {}
 local query = {}
 local buttonsSet = false
+local function tickStock(root) end
 local function setButtons(root)
     local main_header = fsgl.getNode(root, "main_header")
     if not main_header.onClick then
@@ -92,6 +96,23 @@ local function setButtons(root)
                 end
             end
         end
+    end
+
+    local buttonLeftPage = fsgl.getNode(root, "page_left_button")
+    local buttonRightPage = fsgl.getNode(root, "page_right_button")
+
+    buttonLeftPage.onClick = function (node, x, y)
+        if page ~= 1 then page = page - 1 end
+        trackedItems = {}
+        query = {}
+        tickStock(root)
+    end
+
+    buttonRightPage.onClick = function (node, x, y)
+        page = page + 1
+        trackedItems = {}
+        query = {}
+        tickStock(root)
     end
 
 
@@ -184,16 +205,54 @@ local function updateTrackedItem(item, queryResult, fluid, cpus)
     if changed then fsgl.markDirty(item) end
 end
 
-local function tickStock(root)
-    for i, item in ipairs(stock_items) do
+tickStock = function (root)
+
+    if needCheckFile then
+        local stockedFile = io.open("stocked.dat", "r")
+        if not stockedFile then
+            stockedFile = io.open("stocked.dat", "w")
+            stockedFile:write(serialization.serialize({}, true))
+            stockedFile:close()
+            stockedFile = io.open("stocked.dat", "r")
+        end
+        stocked = serialization.unserialize(stockedFile:read "*a")
+        stockedFile:close()
+
+        needCheckFile = false
+    end
+
+    local pageStart = 1 + 10 * (page -  1)
+    local pageEnd = 10*page
+    for i = pageStart, pageEnd do
+        local item = stock_items[((i-1) % 10) + 1]
         local itemName = item.children[1]
         local progressBar = item.children[2]
         local itemCount = item.children[3]
-        if not item.item_id then item.item_id = "" end
-        if not item.max then item.max = 1000 end
-        if not item.batch then item.batch = 64 end
-        if not item.parallels then item.parallels = 1 end
-        
+        if stocked[i] then
+            item.item_id = stocked[i].id
+            item.max = stocked[i].max
+            item.batch = stocked[i].batch
+            item.parallels = stocked[i].parallels
+
+            item.marked = false
+        else
+            item.item_id = ""
+            item.max = 1000
+            item.batch = 64
+            item.parallels = 1
+
+            itemName.text = "No Stocked Item"
+            itemCount.text = "0/1000"
+            progressBar.progress = 0
+            
+            if not item.marked then
+                fsgl.markDirty(item)
+                item.marked = true
+            end
+        end
+    end
+
+    for i, item in ipairs(stock_items) do
         local id, damage = parseItemId(item.item_id)
         if not trackedItems[id] then trackedItems[id] = {} end
         if item.item_id ~= "" and not trackedItems[id][damage] then
