@@ -80,7 +80,7 @@
     buttons_area = {
         display = "flex",
         flex_type = "column",
-        grow = 1.2,
+        grow = 1.25,
     },
     buttons_container = {
         type = "box",
@@ -103,10 +103,13 @@
         border = true,
         margin = 1,
         max_height = 0.1,
+        grow = 2,
     },
     page_count = {
         type = "textbox",
-        margin = 1,
+        margin_top = 1,
+        margin_bottom = 1,
         border = true,
+        foreground = "#dffcf6"
     }
 }

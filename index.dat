@@ -62,9 +62,9 @@
                     {class = "button", id = "set_parallels_button", text = "Parallels = "},
                 }},
                 {class = "page_buttons_container", id = "page_buttons_container", children = {
-                    {class = "button", id = "page_left_button", text = "<"},
+                    {class = "button", id = "page_left_button", text = "<<"},
                     {class = "page_count", id = "page_count", text = "1"},
-                    {class = "button", id = "page_right_button", text = ">"},
+                    {class = "button", id = "page_right_button", text = ">>"},
                 }},
             }},
         }}

@@ -100,9 +100,12 @@ local function setButtons(root)
 
     local buttonLeftPage = fsgl.getNode(root, "page_left_button")
     local buttonRightPage = fsgl.getNode(root, "page_right_button")
+    local pageCount = fsgl.getNode(root, "page_count")
 
     buttonLeftPage.onClick = function (node, x, y)
         if page ~= 1 then page = page - 1 end
+        pageCount.text = page
+        fsgl.markDirty(pageCount)
         trackedItems = {}
         query = {}
         tickStock(root)
@@ -110,6 +113,8 @@ local function setButtons(root)
 
     buttonRightPage.onClick = function (node, x, y)
         page = page + 1
+        pageCount.text = page
+        fsgl.markDirty(pageCount)
         trackedItems = {}
         query = {}
         tickStock(root)
