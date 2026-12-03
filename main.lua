@@ -104,7 +104,7 @@ local function setButtons(root)
 
     buttonLeftPage.onClick = function (node, x, y)
         if page ~= 1 then page = page - 1 end
-        pageCount.text = page
+        pageCount.text = tostring(page)
         fsgl.markDirty(pageCount)
         trackedItems = {}
         query = {}
@@ -113,7 +113,7 @@ local function setButtons(root)
 
     buttonRightPage.onClick = function (node, x, y)
         page = page + 1
-        pageCount.text = page
+        pageCount.text = tostring(page)
         fsgl.markDirty(pageCount)
         trackedItems = {}
         query = {}
