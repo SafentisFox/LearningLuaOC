@@ -128,8 +128,11 @@ function fsgl.getNode(root, nodeID)
     end
 end
 
+local dirtyNodes = {}
+
 function fsgl.markDirty(node) 
-    node["dirty"] = true
+    node.dirty = true
+    table.insert(dirtyNodes, node)
 end
 
 -- RENDERING --
@@ -157,6 +160,16 @@ local function convertStylesColors(styles)
         end
         if type(style.foreground) == "string" then
             style.foreground = utils.color(tostring(style.foreground))
+        end
+        if style.selected_background then
+            if type(style.selected_background) == "string" then
+                style.selected_background = utils.color(tostring(style.selected_background))
+            end
+        end
+        if style.selected_foreground then
+            if type(style.selected_foreground) == "string" then
+                style.selected_foreground = utils.color(tostring(style.selected_foreground))
+            end
         end
     end
 end
@@ -280,7 +293,7 @@ draw = {
         end
     end,
     textbox = function(node)
-        draw["box"](node)
+        draw.box(node)
         local cbox = getContentBox(node)
         local text = node.text or ""
         local textLen = string.len(text)
@@ -325,5 +338,60 @@ function fsgl.render(root)
         fsgl.render(child)
     end
 end
+
+local dirtyBuffer = nil
+
+function fsgl.bufferedRender(root)
+    local drawBuffer = gpu.allocateBuffer(root.resolution_x, root.resolution_y)
+    if not dirtyBuffer then dirtyBuffer = gpu.allocateBuffer(root.resolution_x, root.resolution_y) end
+    gpu.setActiveBuffer(drawBuffer)
+    fsgl.render(root)
+    gpu.bitblt()
+    gpu.setActiveBuffer(0)
+    gpu.freeBuffer(drawBuffer)
+end
+
+function fsgl.drawDirty()
+    if #dirtyNodes > 0 then
+        for _, node in ipairs(dirtyNodes) do
+            gpu.setActiveBuffer(dirtyBuffer)
+            fsgl.render(node)
+            gpu.bitblt(0,node.x, node.y, node.width, node.height, dirtyBuffer, node.x, node.y)
+            gpu.setActiveBuffer(0)
+
+            node.dirty = false
+        end
+        dirtyNodes = {}
+    end
+end
+
+-- HANDLE BUTTON PRESSING --
+
+function fsgl.wasClicked(node, x, y)
+    return x >= node.x and x < node.x + node.width 
+        and y >= node.y and y < node.y + node.height
+end
+
+function fsgl.handleButtonPress(root,x,y)
+    if not root.visible or not fsgl.wasClicked(root,x,y) then
+        return false
+    end
+
+    if root.children then
+        for i = #root.children, 1, -1 do
+            if fsgl.handleButtonPress(root.children[i], x, y) then
+                return true
+            end
+        end
+    end
+    
+    if root.onClick then
+        root.onClick(root, x, y)
+        return true
+    end
+
+    return false
+end
+
 
 return fsgl

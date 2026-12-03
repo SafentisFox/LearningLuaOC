@@ -54,9 +54,18 @@
                     {class = "stock_item_count", id = "stock_item_text_count1", text = "10032/100k"}
                 }},
             }},
-            {class = "buttons_container", id = "buttons_container", children = {
-                
-            }}
+            {class = "buttons_area", id = "buttons_area", children = {
+                {class = "buttons_container", id = "buttons_container", children = {
+                    {class = "button", id = "set_item_button", text = "Set Item"},
+                    {class = "button", id = "set_max_button", text = "Max = "},
+                    {class = "button", id = "set_batch_button", text = "Batch = "},
+                    {class = "button", id = "set_parallels_button", text = "Parallels = "},
+                }},
+                {class = "page_buttons_container", id = "page_buttons_container", children = {
+                    {class = "button", id = "page_left_button", text = "      <"},
+                    {class = "button", id = "page_right_button", text = "      >"},
+                }},
+            }},
         }}
     }}
 }
