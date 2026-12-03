@@ -14,7 +14,6 @@
         flex_type = "row",
         grow = 1,
         align_text = "center",
-        align_items = "center",
         visible = true,
         selected = false,
     },

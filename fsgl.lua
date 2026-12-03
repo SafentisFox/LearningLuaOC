@@ -131,8 +131,10 @@ end
 local dirtyNodes = {}
 
 function fsgl.markDirty(node) 
-    node.dirty = true
-    table.insert(dirtyNodes, node)
+    if not node.dirty then
+        node.dirty = true
+        table.insert(dirtyNodes, node)
+    end
 end
 
 -- RENDERING --
@@ -193,6 +195,20 @@ function fsgl.computeTree(tree, styles)
     end
 
     return root
+end
+
+local function getAlignedX(x, width, text, align)
+    if not align or align == "left" then return x
+    else
+        local len = string.len(text)
+        local space = math.max(0, width - len)
+
+        if align == "center" then
+            return x + math.floor(space/2)
+        else
+            return x + space
+        end
+    end
 end
 
 local function applyMargin(node)
@@ -298,12 +314,11 @@ draw = {
         local text = node.text or ""
         local textLen = string.len(text)
         
-        
-        
         if node.wrapped then
             if node.clip_text then
                 text = clipWrappedText(cbox.width, cbox.height, text)
             end
+            cbox.x = getAlignedX(cbox.x, cbox.width, text, node.align_text)
             drawWrappedText(cbox.x, cbox.y, cbox.width, text)
         else
             if node.clip_text then
@@ -315,13 +330,15 @@ draw = {
                     end
                 end
             end
+            cbox.x = getAlignedX(cbox.x, cbox.width, text, node.align_text)
+            cbox.y = cbox.y + math.floor(math.max(0, cbox.height - 1) / 2)
             drawTextLine(cbox.x, cbox.y, text)
         end
     end,
     progressbar = function(node) 
         local cbox = getContentBox(node)
         setDrawColors(node.background, node.foreground)
-        drawProgressBar(cbox.x, cbox.y, cbox.width, cbox.height, node.progress)
+        drawProgressBar(cbox.x, cbox.y, cbox.width, cbox.height, node.progress or 0)
     end,
 
 }
@@ -353,14 +370,14 @@ end
 
 function fsgl.drawDirty()
     if #dirtyNodes > 0 then
+        gpu.setActiveBuffer(dirtyBuffer)
         for _, node in ipairs(dirtyNodes) do
-            gpu.setActiveBuffer(dirtyBuffer)
+            
             fsgl.render(node)
             gpu.bitblt(0,node.x, node.y, node.width, node.height, dirtyBuffer, node.x, node.y)
-            gpu.setActiveBuffer(0)
-
             node.dirty = false
         end
+        gpu.setActiveBuffer(0)
         dirtyNodes = {}
     end
 end
