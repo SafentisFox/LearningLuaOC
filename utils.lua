@@ -30,4 +30,9 @@ function utils.deepCopyTable(source)
     return result
 end
 
+function utils.parseItemId(itemId)
+    local name, dmg = string.match(itemId, "^([^/]+)/(%d+)$")
+    return name or itemId, tonumber(dmg) or 0
+end
+
 return utils

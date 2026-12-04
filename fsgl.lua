@@ -144,7 +144,7 @@ local function computeChildren(parent, children, styles)
         local inherited = {
             background = parent.background,
             foreground = parent.foreground,
-            align_text = parent.align_text
+            align_text = parent.align_text,
         }
         utils.mergeTableIntoTable(inherited, child)
         utils.mergeTableIntoTable(styles[child.class], child)
@@ -349,6 +349,7 @@ local function drawNode(node)
 end
 
 function fsgl.render(root)
+    if not root.visible then return end
     drawNode(root)
     if not root.children then return end
     for _, child in ipairs(root.children) do

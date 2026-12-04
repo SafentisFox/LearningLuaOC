@@ -2,25 +2,36 @@ local fsgl = dofile("fsgl.lua")
 local utils = dofile("utils.lua")
 local component = require("component")
 local serialization = require("serialization")
+local keyboard = require("keyboard")
+local unicode = require("unicode")
 local event = require("event")
+local fs = require("filesystem")
 local tty = require("tty")
 
 local gpu = component.gpu
-local reservedCPUs = 0
-local page = 1
-local needCheckFile = true
-local stocked = {}
 local me
 if component.me_interface then
     me = component.me_interface
 else
     print("ERROR: No ME Interface detected!")
-    exit(1)
+    os.exit(1)
 end
 
 local oldWidth, oldHeight = gpu.getResolution()
 local oldBackgroundColor = gpu.getBackground()
 local oldForegroundColor = gpu.getForeground()
+
+local page = 1
+
+-- --------------------------- Stocking Variables --------------------------- --
+local needCheckFile = true
+local needWriteFile = false
+
+local stockCatalogue = {}
+local activeCraftJobs = {}
+local items = {} -- The items it's currently keeping track of
+
+-- -------------------------------- Main Body ------------------------------- --
 
 local function getIndexRoot()
     local indexFile = io.open("index.dat", "r")
@@ -45,8 +56,6 @@ local stock_items = {}
 local indexRoot = getIndexRoot()
 
 local selectedStockItem = nil
-local trackedItems = {}
-local query = {}
 local buttonsSet = false
 local function tickStock(root) end
 local function setButtons(root)
@@ -58,8 +67,8 @@ local function setButtons(root)
             main_header = fsgl.getNode(indexRoot, "main_header")
             buttonsSet = false
             selectedStockItem = nil
-            trackedItems = {}
-            query = {}
+            needWriteFile = true
+            tickStock(indexRoot)
         end
     end
 
@@ -78,14 +87,34 @@ local function setButtons(root)
     end
 
     local stockContainer = fsgl.getNode(root, "stock_container1")
+    local buttonsContainer = fsgl.getNode(root, "buttons_container")
+    local buttonsArea = fsgl.getNode(root, "buttons_area")
+    local setItem = fsgl.getNode(root, "set_item_button")
+    local setMax = fsgl.getNode(root, "set_max_button")
+    local setBatch = fsgl.getNode(root, "set_batch_button")
+    local setParallels = fsgl.getNode(root, "set_parallels_button")
     stockContainer.onClick = function (node, x, y)
         local clickedItem = nil
         selectedStockItem = nil
+        local wasClickedNow = false
         for i, stockItem in ipairs(stockContainer.children) do
             if fsgl.wasClicked(stockItem, x, y) then
                 clickedItem = i
                 selectedStockItem = stockItem
                 stockItem.onSelected(stockItem)
+                wasClickedNow = true
+
+                local entry = stockCatalogue[(page - 1) * 10 + i]
+
+                if entry then
+                    setMax.text = "Max = " .. entry.max
+                    setBatch.text = "Batch = " .. entry.batch
+                    setParallels.text = "Parallels = " .. entry.parallels
+                    
+                    -- it's laggier apparently to do 3 different calls for max/batch/parallels instead of just always 1 call here
+                    buttonsContainer.visible = true
+                    fsgl.markDirty(buttonsContainer)
+                end
             end
         end
         for i, stockItem in ipairs(stockContainer.children) do
@@ -95,6 +124,10 @@ local function setButtons(root)
                     stockItem.onSelected(stockItem)
                 end
             end
+        end
+        if not wasClickedNow then 
+            buttonsContainer.visible = false 
+            fsgl.markDirty(buttonsArea)
         end
     end
 
@@ -106,8 +139,7 @@ local function setButtons(root)
         if page ~= 1 then page = page - 1 end
         pageCount.text = tostring(page)
         fsgl.markDirty(pageCount)
-        trackedItems = {}
-        query = {}
+        stockContainer.onClick(node,x,y)
         tickStock(root)
     end
 
@@ -115,8 +147,7 @@ local function setButtons(root)
         page = page + 1
         pageCount.text = tostring(page)
         fsgl.markDirty(pageCount)
-        trackedItems = {}
-        query = {}
+        stockContainer.onClick(node, x, y)
         tickStock(root)
     end
 
@@ -124,176 +155,204 @@ local function setButtons(root)
     buttonsSet = true
 end
 
-local function parseItemId(itemId)
-    local name, dmg = string.match(itemId, "^([^/]+)/(%d+)$")
-    return name or itemId, tonumber(dmg) or 0
+-- -------------------------------------------------------------------------- --
+--                           STOCKING FUNCTIONALITY                           --
+-- -------------------------------------------------------------------------- --
+
+-- Unserializes the catalogue from the file. If file doesn't exist, it creates it
+local function readCatalogueFromFile(fileName)
+    if not fs.exists(fileName) then
+        local temp = io.open(fileName, "w")
+        if temp then
+            temp:write("{}")
+            temp:close()        
+         end
+    end
+    local file = io.open(fileName, "r")
+    local catalogue = serialization.unserialize(file:read "*a")
+    file:close()
+    needCheckFile = false
+    return catalogue
 end
 
-local craftingJobs = {}
-local function updateTrackedItem(item, queryResult, fluid, cpus)
-    local itemName = item.children[1]
-    local progressBar = item.children[2]
-    local itemCount = item.children[3]
 
-    local newNameText = queryResult.label
-    local oldNameText = itemName.text
-
-    local newItemCountText = queryResult.size .. "/" .. item.max
-    local oldItemCountText = itemCount.text
-
-    local newProgress = math.min(1, queryResult.size / item.max)
-    local oldProgress = progressBar.progress
-
-    
-
-    itemName.text = newNameText
-    itemCount.text = newItemCountText
-    progressBar.progress = newProgress
-
-    local request = { name = queryResult.name }
-    if not fluid then 
-        request["damage"] = queryResult.damage
-    end
-
-    local pattern = me.getCraftable(request, fluid and "fluid" or "item")
-    if pattern then
-        local availableCPUs = {}
-        for _, cpu in ipairs(cpus) do
-            if not cpu.busy then
-                table.insert(availableCPUs, cpu)
-            end
-        end
-
-        if not item.crafting then item.crafting = 0 end
-        local validCpuCount = math.min(#availableCPUs - reservedCPUs, item.parallels)
-        if craftingJobs[item.id] then
-            for i = #craftingJobs[item.id], 1, -1 do
-                local job = craftingJobs[item.id][i]
-                if job.job.isDone() or job.job.isCanceled() or job.job.hasFailed() then
-                    item.crafting = item.crafting - job.outcome
-                    event.cancel(job.timer)
-                    table.remove(craftingJobs[item.id], i)
-                else
-                    validCpuCount = validCpuCount - 1
-                end
-            end
-        end
-        if validCpuCount > 0 and (queryResult.size + item.crafting) < item.max then
-            for i = 1 , validCpuCount do
-                if (queryResult.size + item.crafting) >= item.max then break end
-                local request = pattern.request(item.batch, false, availableCPUs[i].name)
-                if not request then break end --If somehow the job request is nill then break
-                local job = {job = request}
-                availableCPUs[i].busy = true
-                local cpuExpectedOutput = availableCPUs[i].cpu.finalOutput()
-                job.outcome = (cpuExpectedOutput and cpuExpectedOutput.size) or item.batch
-                item.crafting = item.crafting + job.outcome
-                if not craftingJobs[item.id] then
-                    craftingJobs[item.id] = {}
-                end
-                local pos = #craftingJobs[item.id] + 1
-                table.insert(craftingJobs[item.id],pos,job)
-                job.timer = event.timer(300, function ()
-                    if job then
-                        availableCPUs[i].cpu.cancel()
-                    end
-                end)            
-            end
-        end
+-- Keeps stock of items based on the catalogue's details
+local function keepStock(catalogue)
+-- ---------------------------- Catalogue parsing --------------------------- --
+    for _, item in ipairs(catalogue) do
+        local id, damage = utils.parseItemId(item.id)
+        if not items[id] then items[id] = {} end
+        if not items[id][damage] then items[id][damage] = {} end
         
-    else
-        newNameText = "NO PATTERN - " .. itemName.text
-        itemName.text = newNameText
+        local localItem = items[id][damage]
+        localItem.amount = 0
+        localItem.name = "Not found! - " .. item.id
+        localItem.max = item.max
+        localItem.batch = item.batch
+        localItem.parallels = item.parallels
+        localItem.timeout = item.timeout and item.timeout or 300
     end
     
-    local changed = oldNameText ~= newNameText or oldItemCountText ~= newItemCountText or oldProgress ~= newProgress
-    if changed then fsgl.markDirty(item) end
+-- ------------------------------- ME Queries ------------------------------- --
+    local meQuery = {}
+    for id, _ in pairs(items) do table.insert(meQuery, id) end
+
+
+    if #meQuery > 0 then
+        local queryResults = me.getItemsInNetworkById(meQuery)
+        for _,result in ipairs(queryResults) do
+            local item = nil
+            if items[result.name] then
+                item = items[result.name][result.damage]     
+            end
+            if item then
+                item.name = result.label
+                item.item = true
+                item.amount = result.size
+                item.hasPattern = result.isCraftable
+            end
+        end
+
+        queryResults = me.getFluidsInNetwork()
+        for _, result in ipairs(queryResults) do
+            if items[result.name] then
+                local item = items[result.name][0]
+                if item then
+                    item.name = result.label
+                    item.item = false
+                    item.amount = result.amount
+                    item.hasPattern = result.isCraftable
+                end
+            end
+        end
+    end
+-- ------------------------------- Keep Stock ------------------------------- --
+    local cpus = me.getCpus()
+    local availableCpus = {}
+    for _, cpu in ipairs(cpus) do if not cpu.busy then table.insert(availableCpus, cpu) end end
+
+    for id, damageTable in pairs(items) do
+    for damage, item in pairs(damageTable) do
+        if item.hasPattern then
+            
+            -- Handle active crafts --
+            local activeCrafts = 0
+            local craftsResults = 0
+
+            if not activeCraftJobs[id] then activeCraftJobs[id] = {} end
+            if not activeCraftJobs[id][damage] then activeCraftJobs[id][damage] = {} end
+
+            if #activeCraftJobs[id][damage] > 0 then
+
+                for i = #activeCraftJobs[id][damage], 1, -1 do
+                    local craft = activeCraftJobs[id][damage][i]
+                    local job = craft.job
+
+                    if job.isDone() or job.hasFailed() or job.isCanceled() then
+                        event.cancel(craft.timer)
+                        table.remove(activeCraftJobs[id][damage], i)
+                    else
+                        activeCrafts = activeCrafts + 1
+                        craftsResults = craftsResults + craft.result
+                    end
+
+                end
+            end
+
+            -- Handle crafting requests --
+            local maxQueueCrafts = item.parallels - activeCrafts
+            if #availableCpus > 0 and (item.amount + craftsResults) < item.max and maxQueueCrafts > 0 then
+                local pattern = me.getCraftable({name = id, damage = damage}, item.item and "item" or "fluid")
+                
+                local limit = math.max(#availableCpus - maxQueueCrafts + 1, 1)
+                for i = #availableCpus, limit, - 1 do
+                    local cpu = availableCpus[i]
+                    local job = pattern.request(item.batch, false, cpu.name) 
+                    cpu = cpu.cpu -- Why are you like this 
+
+                    local finalOutput = cpu.finalOutput()
+                    local result = finalOutput and finalOutput.size or item.batch
+                    table.insert(activeCraftJobs[id][damage], {
+                        job = job,
+                        result = result,
+                        timer = event.timer(item.timeout, function ()
+                            if job then cpu.cancel() end
+                        end)
+                    })
+                    
+                    table.remove(availableCpus, i)
+                end                
+            end
+        end
+    end
+    end
+end
+
+local function updateStockDisplay(root, catalogue, items, page)
+    local partitionStart = page*10 - 9
+    local partitionEnd = page*10
+
+    local stockItems = fsgl.getNode(root, "stock_container1").children
+
+    for i = partitionStart, partitionEnd do
+        local index = ((i-1) % 10) + 1
+
+        local ibox = stockItems[index].children
+        local itemName = ibox[1]
+        local itemProgressBar = ibox[2]
+        local itemCount = ibox[3]
+
+        local oldName = itemName.text
+        local oldProgress = itemProgressBar.progress
+        local oldItemCount = itemCount.text
+
+        if catalogue[i] then
+            local id, damage = utils.parseItemId(catalogue[i].id)
+            local item = items[id][damage]
+            
+            itemName.text = item.name
+            itemProgressBar.progress = math.min(1, item.amount / item.max)
+            itemCount.text = item.amount .. "/" .. item.max
+        else
+            itemName.text = "No Stocked Item"
+            itemProgressBar.progress = 0
+            itemCount.text = "0/0"
+        end
+
+        if itemName.text ~= oldName then fsgl.markDirty(itemName) end
+        if itemProgressBar.progress ~= oldProgress then fsgl.markDirty(itemProgressBar) end
+        if itemCount.text ~= oldItemCount then fsgl.markDirty(itemCount) end
+    end
+end
+
+local function writeCatalogueToFile (catalogue, fileName)
+    local file = io.open(fileName, "w")
+    if not file then return end
+    file:write(serialization.serialize(catalogue))
+    file:close()
+    
+    stockCatalogue = {}
+    items = {}
+    needCheckFile = true
 end
 
 tickStock = function (root)
+    
+    local catalogueFileName = "stocked.dat"
 
+    if needWriteFile then
+        writeCatalogueToFile(stockCatalogue, catalogueFileName)
+    end
     if needCheckFile then
-        local stockedFile = io.open("stocked.dat", "r")
-        if not stockedFile then
-            stockedFile = io.open("stocked.dat", "w")
-            stockedFile:write(serialization.serialize({}, true))
-            stockedFile:close()
-            stockedFile = io.open("stocked.dat", "r")
-        end
-        stocked = serialization.unserialize(stockedFile:read "*a")
-        stockedFile:close()
-
-        needCheckFile = false
+        stockCatalogue = readCatalogueFromFile(catalogueFileName)
     end
 
-    local pageStart = 1 + 10 * (page -  1)
-    local pageEnd = 10*page
-    for i = pageStart, pageEnd do
-        local item = stock_items[((i-1) % 10) + 1]
-        local itemName = item.children[1]
-        local progressBar = item.children[2]
-        local itemCount = item.children[3]
-        if stocked[i] then
-            item.item_id = stocked[i].id
-            item.max = stocked[i].max
-            item.batch = stocked[i].batch
-            item.parallels = stocked[i].parallels
-
-            item.marked = false
-        else
-            item.item_id = ""
-            item.max = 1000
-            item.batch = 64
-            item.parallels = 1
-
-            itemName.text = "No Stocked Item"
-            itemCount.text = "0/1000"
-            progressBar.progress = 0
-            
-            if not item.marked then
-                fsgl.markDirty(item)
-                item.marked = true
-            end
-        end
+    if #stockCatalogue > 0 then
+        keepStock(stockCatalogue)
     end
 
-    for i, item in ipairs(stock_items) do
-        local id, damage = parseItemId(item.item_id)
-        if not trackedItems[id] then trackedItems[id] = {} end
-        if item.item_id ~= "" and not trackedItems[id][damage] then
-            trackedItems[id][damage] = item
-            table.insert(query, id)
-        end
-    end
-
-    local cpus = me.getCpus()
-    local meResults = {}
-    if #query > 0 then 
-        meResults = me.getItemsInNetworkById(query)
-    end
-        
-    for _, result in ipairs(meResults) do
-            if trackedItems[result.name] then
-                if trackedItems[result.name][result.damage] then
-                    local item = trackedItems[result.name][result.damage]
-                    updateTrackedItem(item, result, false, cpus)
-                    
-                end
-            end
-        end
-
-    meResults = me.getFluidsInNetwork()
-    for _, result in ipairs(meResults) do
-        if trackedItems[result.name] then
-            local fluid = trackedItems[result.name][0]
-            if fluid then 
-                updateTrackedItem(fluid, result, true, cpus)
-            end
-        end
-    end
-    meResults = nil
+    updateStockDisplay(root, stockCatalogue, items, page)
 end
-
 
 
 fsgl.bufferedRender(indexRoot)
@@ -319,7 +378,11 @@ local ok, err = xpcall(function () while true do
         if id == "touch" then
             fsgl.handleButtonPress(indexRoot,x,y)
             if not buttonsSet then setButtons(indexRoot) end
-        end
+        elseif id == "key_down" then
+            
+        elseif id == "clipboard" then
+    end
+        
     end
     
     fsgl.drawDirty()
@@ -327,11 +390,13 @@ end
     
 end, debug.traceback)
 
-if craftingJobs then
-    for itemId, jobTable in pairs(craftingJobs) do
-        for i, job in ipairs(jobTable) do
-            event.cancel(job.timer)
-        end
+if activeCraftJobs then
+    for id, damageTable in pairs(activeCraftJobs) do
+    for damage, crafts in pairs(damageTable) do
+    for _, craft in ipairs(crafts) do
+        event.cancel(craft.timer)
+    end
+    end
     end
 end
 
