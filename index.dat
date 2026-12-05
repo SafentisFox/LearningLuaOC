@@ -55,7 +55,7 @@
                 }},
             }},
             {class = "buttons_area", id = "buttons_area", children = {
-                {class = "buttons_container", id = "buttons_container", children = {
+                {class = "buttons_container", id = "buttons_container", visible = false, children = {
                     {class = "button", id = "set_item_button", text = "Set Item"},
                     {class = "button", id = "set_max_button", text = "Max = "},
                     {class = "button", id = "set_batch_button", text = "Batch = "},

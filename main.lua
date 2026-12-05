@@ -6,6 +6,7 @@ local keyboard = require("keyboard")
 local unicode = require("unicode")
 local event = require("event")
 local fs = require("filesystem")
+local computer = require("computer")
 local tty = require("tty")
 
 local gpu = component.gpu
@@ -56,22 +57,59 @@ local stock_items = {}
 local indexRoot = getIndexRoot()
 
 local selectedStockItem = nil
+local selectedStockIndex = nil
+local lastClick = nil
 local buttonsSet = false
 local function tickStock(root) end
-local function setButtons(root)
-    local main_header = fsgl.getNode(root, "main_header")
-    if not main_header.onClick then
-        main_header.onClick = function(node, x, y)
-            indexRoot = getIndexRoot()
-            fsgl.bufferedRender(indexRoot)
-            main_header = fsgl.getNode(indexRoot, "main_header")
-            buttonsSet = false
-            selectedStockItem = nil
-            needWriteFile = true
-            tickStock(indexRoot)
-        end
-    end
 
+
+
+local currentInput = nil
+
+local function finishInput(enter)
+    if currentInput then
+        if enter then
+            currentInput.onEnter()
+        else
+            currentInput.onCancel()
+        end
+        currentInput = nil
+    end
+end
+
+local function getNewInputTableForNumericProperty(property, button)
+    return {
+            buffer = "",
+            cursor = "|",
+            oldText = button.text,
+            onEnter = function()
+                if not currentInput then return end
+                local i = selectedStockIndex
+                local item = stockCatalogue[i]
+                
+                if item then
+                    local inputNumber = tonumber(currentInput.buffer) or 0
+                    item[string.lower(property)] = inputNumber
+                    button.text = property .. " = " .. inputNumber
+                end
+                
+                fsgl.markDirty(button)
+                needWriteFile = true
+                tickStock(indexRoot)
+            end,
+
+            onCancel = function()
+                button.text = currentInput.oldText
+                fsgl.markDirty(button)
+            end,
+            onTyped = function()
+                button.text = currentInput.buffer .. currentInput.cursor
+                fsgl.markDirty(button)
+            end
+        }
+end
+
+local function setButtons(root)
     stock_items = {}
     for i = 1, 10, 1 do
         table.insert(stock_items, fsgl.getNode(root, "stock_item" .. i))
@@ -93,40 +131,52 @@ local function setButtons(root)
     local setMax = fsgl.getNode(root, "set_max_button")
     local setBatch = fsgl.getNode(root, "set_batch_button")
     local setParallels = fsgl.getNode(root, "set_parallels_button")
-    stockContainer.onClick = function (node, x, y)
-        local clickedItem = nil
+    
+    stockContainer.onClick = function(node, x, y)
         selectedStockItem = nil
+        selectedStockIndex = nil
         local wasClickedNow = false
+
         for i, stockItem in ipairs(stockContainer.children) do
             if fsgl.wasClicked(stockItem, x, y) then
-                clickedItem = i
-                selectedStockItem = stockItem
                 stockItem.onSelected(stockItem)
-                wasClickedNow = true
 
-                local entry = stockCatalogue[(page - 1) * 10 + i]
+                if stockItem.selected then
+                    selectedStockItem = stockItem
+                    selectedStockIndex = (page - 1) * 10 + i
+                    wasClickedNow = true
 
-                if entry then
-                    setMax.text = "Max = " .. entry.max
-                    setBatch.text = "Batch = " .. entry.batch
-                    setParallels.text = "Parallels = " .. entry.parallels
-                    
-                    -- it's laggier apparently to do 3 different calls for max/batch/parallels instead of just always 1 call here
+                    local entry = stockCatalogue[selectedStockIndex]
+                    if entry and entry.id then
+                        setMax.visible = true
+                        setMax.text = "Max = " .. entry.max
+
+                        setBatch.visible = true
+                        setBatch.text = "Batch = " .. entry.batch
+
+                        setParallels.visible = true
+                        setParallels.text = "Parallels = " .. entry.parallels
+                    else
+                        setMax.visible = false
+                        setBatch.visible = false
+                        setParallels.visible = false
+                    end
+
                     buttonsContainer.visible = true
                     fsgl.markDirty(buttonsContainer)
                 end
+                break
             end
         end
-        for i, stockItem in ipairs(stockContainer.children) do
-            if clickedItem and clickedItem == i then
-            else
-                if stockItem.selected then
-                    stockItem.onSelected(stockItem)
-                end
+
+        for _, stockItem in ipairs(stockContainer.children) do
+            if selectedStockItem ~= stockItem and stockItem.selected then
+                stockItem.onSelected(stockItem)
             end
         end
-        if not wasClickedNow then 
-            buttonsContainer.visible = false 
+
+        if not wasClickedNow then
+            buttonsContainer.visible = false
             fsgl.markDirty(buttonsArea)
         end
     end
@@ -144,12 +194,92 @@ local function setButtons(root)
     end
 
     buttonRightPage.onClick = function (node, x, y)
-        page = page + 1
+        local maxPage = math.floor(#stockCatalogue / 10) + 1
+        if page < maxPage then page = page + 1 end
         pageCount.text = tostring(page)
         fsgl.markDirty(pageCount)
         stockContainer.onClick(node, x, y)
         tickStock(root)
     end
+
+    setItem.onClick = function (node, x, y)
+        currentInput = {
+            buffer = "",
+            cursor = "|",
+            oldText = setItem.text,
+            onEnter = function ()
+                setItem.text = currentInput.oldText
+                local i = selectedStockIndex
+                local item = stockCatalogue[i]
+                if not item then
+                    for index = 1, i, 1 do
+                        if not stockCatalogue[index] then
+                            stockCatalogue[index] = {}
+                        end
+                    end
+                    item = stockCatalogue[i]
+                end
+
+                if currentInput.buffer == "" then
+                    stockCatalogue[selectedStockIndex] = {}
+                    item = {}
+                    setMax.visible = false
+                    setBatch.visible = false
+                    setParallels.visible = false
+                else
+                    item.id = currentInput.buffer
+                    item.max = item.max or 1000
+                    item.batch = item.batch or 64
+                    item.parallels = item.parallels or 1
+                    item.timeout = item.timeout or 300
+                    
+                    setMax.visible = true
+                    setMax.text = "Max = " .. item.max
+
+                    setBatch.visible = true
+                    setBatch.text = "Batch = " .. item.batch
+
+                    setParallels.visible = true
+                    setParallels.text = "Parallels = " .. item.parallels
+                end
+                fsgl.markDirty(buttonsContainer)
+                
+                needWriteFile = true
+                tickStock(indexRoot)
+            end,
+            onCancel = function ()
+                setItem.text = currentInput.oldText
+                fsgl.markDirty(setItem)
+            end,
+            onTyped = function ()
+                setItem.text = currentInput.buffer .. currentInput.cursor
+                fsgl.markDirty(setItem)
+            end
+        }
+        setItem.text = currentInput.buffer .. currentInput.cursor
+        fsgl.markDirty(setItem)
+    end
+
+    setMax.onClick = function (node, x, y)
+        currentInput = getNewInputTableForNumericProperty("Max", setMax)
+        setMax.text = currentInput.buffer .. currentInput.cursor
+        fsgl.markDirty(setMax)
+    end
+    setBatch.onClick = function(node, x, y)
+        currentInput = getNewInputTableForNumericProperty("Batch", setBatch)
+        setBatch.text = currentInput.buffer .. currentInput.cursor
+        fsgl.markDirty(setBatch)
+    end
+    setParallels.onClick = function(node, x, y)
+        currentInput = getNewInputTableForNumericProperty("Parallels", setParallels)
+        setParallels.text = currentInput.buffer .. currentInput.cursor
+        fsgl.markDirty(setParallels)
+    end
+    -- setTimeout.onClick = function(node, x, y)
+    --     currentInput = getNewInputTableForNumericProperty("timeout", setTimeout, buttonsContainer)
+    --     setTimeout.text = currentInput.buffer .. currentInput.cursor
+    --     fsgl.markDirty(setTimeout)
+    -- end
 
 
     buttonsSet = true
@@ -161,18 +291,19 @@ end
 
 -- Unserializes the catalogue from the file. If file doesn't exist, it creates it
 local function readCatalogueFromFile(fileName)
-    if not fs.exists(fileName) then
+    local file = io.open(fileName, "r")
+    if not file then
         local temp = io.open(fileName, "w")
         if temp then
             temp:write("{}")
-            temp:close()        
-         end
+            temp:close()
+        end
+        file = io.open(fileName, "r")
     end
-    local file = io.open(fileName, "r")
     local catalogue = serialization.unserialize(file:read "*a")
     file:close()
     needCheckFile = false
-    return catalogue
+    return catalogue or {}
 end
 
 
@@ -180,17 +311,21 @@ end
 local function keepStock(catalogue)
 -- ---------------------------- Catalogue parsing --------------------------- --
     for _, item in ipairs(catalogue) do
-        local id, damage = utils.parseItemId(item.id)
-        if not items[id] then items[id] = {} end
-        if not items[id][damage] then items[id][damage] = {} end
-        
-        local localItem = items[id][damage]
-        localItem.amount = 0
-        localItem.name = "Not found! - " .. item.id
-        localItem.max = item.max
-        localItem.batch = item.batch
-        localItem.parallels = item.parallels
-        localItem.timeout = item.timeout and item.timeout or 300
+        if item.id then
+            local id, damage = utils.parseItemId(item.id)
+            if not items[id] then items[id] = {} end
+            if not items[id][damage] then items[id][damage] = {} end
+            
+            local localItem = items[id][damage]
+            localItem.amount = 0
+            localItem.name = "Not found! - " .. item.id
+            localItem.max = item.max
+            localItem.batch = item.batch
+            localItem.parallels = item.parallels
+            localItem.timeout = item.timeout and item.timeout or 300
+            localItem.id = id
+            localItem.damage = damage
+        end
     end
     
 -- ------------------------------- ME Queries ------------------------------- --
@@ -238,19 +373,24 @@ local function keepStock(catalogue)
             -- Handle active crafts --
             local activeCrafts = 0
             local craftsResults = 0
-
+            
             if not activeCraftJobs[id] then activeCraftJobs[id] = {} end
             if not activeCraftJobs[id][damage] then activeCraftJobs[id][damage] = {} end
 
-            if #activeCraftJobs[id][damage] > 0 then
+            local crafts = activeCraftJobs[id][damage]
 
-                for i = #activeCraftJobs[id][damage], 1, -1 do
-                    local craft = activeCraftJobs[id][damage][i]
+
+            if #crafts > 0 then
+
+                for i = #crafts, 1, -1 do
+                    local craft = crafts[i]
                     local job = craft.job
 
                     if job.isDone() or job.hasFailed() or job.isCanceled() then
-                        event.cancel(craft.timer)
-                        table.remove(activeCraftJobs[id][damage], i)
+                        table.remove(crafts, i)
+                    elseif computer.uptime() >= craft.expiresAt then
+                        craft.cpu.cancel()
+                        table.remove(crafts, i)
                     else
                         activeCrafts = activeCrafts + 1
                         craftsResults = craftsResults + craft.result
@@ -261,27 +401,30 @@ local function keepStock(catalogue)
 
             -- Handle crafting requests --
             local maxQueueCrafts = item.parallels - activeCrafts
-            if #availableCpus > 0 and (item.amount + craftsResults) < item.max and maxQueueCrafts > 0 then
+            if #availableCpus > 0 and (item.amount + craftsResults) < item.max and maxQueueCrafts > 0 and item.batch > 0 then
                 local pattern = me.getCraftable({name = id, damage = damage}, item.item and "item" or "fluid")
-                
-                local limit = math.max(#availableCpus - maxQueueCrafts + 1, 1)
-                for i = #availableCpus, limit, - 1 do
-                    local cpu = availableCpus[i]
-                    local job = pattern.request(item.batch, false, cpu.name) 
-                    cpu = cpu.cpu -- Why are you like this 
+                if pattern then
+                    local limit = math.max(#availableCpus - maxQueueCrafts + 1, 1)
+                    for i = #availableCpus, limit, - 1 do
+                        local cpu = availableCpus[i]
+                        local job = pattern.request(item.batch, false, cpu.name) 
+                        if not job then break end
+                        cpu = cpu.cpu -- Why are you like this 
 
-                    local finalOutput = cpu.finalOutput()
-                    local result = finalOutput and finalOutput.size or item.batch
-                    table.insert(activeCraftJobs[id][damage], {
-                        job = job,
-                        result = result,
-                        timer = event.timer(item.timeout, function ()
-                            if job then cpu.cancel() end
-                        end)
-                    })
-                    
-                    table.remove(availableCpus, i)
-                end                
+                        local finalOutput = cpu.finalOutput()
+                        local result = finalOutput and finalOutput.size or item.batch
+                        table.insert(activeCraftJobs[id][damage], {
+                            job = job,
+                            result = result,
+                            cpu = cpu,
+                            expiresAt = computer.uptime() + item.timeout,
+                        })
+                        table.remove(availableCpus, i)
+
+                        craftsResults = craftsResults + result
+                        if (item.amount + craftsResults) >= item.max then break end
+                    end
+                end
             end
         end
     end
@@ -306,12 +449,15 @@ local function updateStockDisplay(root, catalogue, items, page)
         local oldProgress = itemProgressBar.progress
         local oldItemCount = itemCount.text
 
-        if catalogue[i] then
+        if catalogue[i] and catalogue[i].id then
             local id, damage = utils.parseItemId(catalogue[i].id)
             local item = items[id][damage]
             
-            itemName.text = item.name
-            itemProgressBar.progress = math.min(1, item.amount / item.max)
+            local extraText = ""
+            if not item.hasPattern then extraText = "No Pattern! - " end
+
+            itemName.text = extraText .. item.name
+            itemProgressBar.progress = math.min(1, item.max > 0 and (item.amount / item.max) or 0)
             itemCount.text = item.amount .. "/" .. item.max
         else
             itemName.text = "No Stocked Item"
@@ -333,6 +479,7 @@ local function writeCatalogueToFile (catalogue, fileName)
     
     stockCatalogue = {}
     items = {}
+    needWriteFile = false
     needCheckFile = true
 end
 
@@ -376,11 +523,29 @@ local ok, err = xpcall(function () while true do
         break
     else 
         if id == "touch" then
+            finishInput(false)
             fsgl.handleButtonPress(indexRoot,x,y)
-            if not buttonsSet then setButtons(indexRoot) end
-        elseif id == "key_down" then
             
-        elseif id == "clipboard" then
+            if not buttonsSet then setButtons(indexRoot) end
+
+        elseif id == "key_down" and currentInput then
+            local char, code = x, y
+
+            if code == keyboard.keys.enter then
+                finishInput(true)
+            elseif code == keyboard.keys.back then
+                    currentInput.buffer = unicode.sub(currentInput.buffer, 1, -2)
+            elseif char >= 32 then
+                    currentInput.buffer = currentInput.buffer .. unicode.char(char)
+            end
+
+            if currentInput then currentInput.onTyped() end
+        elseif id == "clipboard" and currentInput then
+            local clipboard = x
+            if currentInput then
+                    currentInput.buffer = currentInput.buffer .. tostring(clipboard)
+                    currentInput.onTyped()
+            end
     end
         
     end
@@ -390,20 +555,11 @@ end
     
 end, debug.traceback)
 
-if activeCraftJobs then
-    for id, damageTable in pairs(activeCraftJobs) do
-    for damage, crafts in pairs(damageTable) do
-    for _, craft in ipairs(crafts) do
-        event.cancel(craft.timer)
-    end
-    end
-    end
-end
-
 event.cancel(tickStockTimer)
 gpu.setResolution(oldWidth, oldHeight)
 gpu.setBackground(oldBackgroundColor)
 gpu.setForeground(oldForegroundColor)
+gpu.setActiveBuffer(0)
 gpu.freeAllBuffers()
 tty.clear()
 
